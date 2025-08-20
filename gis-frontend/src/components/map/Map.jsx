@@ -1236,6 +1236,7 @@ const Map = () => {
   const [zipCodeData, setZipCodeData] = useState(null);
   const [currentView, setCurrentView] = useState("market");
   const [loading, setLoading] = useState(false);
+  const [currentZoom, setCurrentZoom] = useState(3.8);
 
   const [tooltip, setTooltip] = useState({
     visible: false,
@@ -1281,6 +1282,9 @@ const Map = () => {
     const map = mapRef.current?.getMap();
     if (!map) return;
 
+    // Prevent market clicks when in extreme zoom levels
+    if (currentZoom > 11) return;
+
     const [minLng, minLat, maxLng, maxLat] = bbox(feature);
     map.fitBounds(
       [
@@ -1312,146 +1316,147 @@ const Map = () => {
   }, []);
 
   // ZIP code loading with auto-fit bounds
-  const loadZipCodesByBounds = useCallback(async (boundsData) => {
-    const { north, south, east, west } = boundsData;
-    const cacheKey = makeZipCodeCacheKey(north, south, east, west);
+  // const loadZipCodesByBounds = useCallback(async (boundsData) => {
+  //   const { north, south, east, west } = boundsData;
+  //   const cacheKey = makeZipCodeCacheKey(north, south, east, west);
     
-    console.log("📦 Checking ZIP code cache for:", cacheKey);
+  //   console.log("📦 Checking ZIP code cache for:", cacheKey);
     
-    if (zipCodeCacheRef.current[cacheKey]) {
-      console.log("✅ Using cached ZIP code data");
-      setZipCodeData(zipCodeCacheRef.current[cacheKey]);
-      return;
-    }
+  //   if (zipCodeCacheRef.current[cacheKey]) {
+  //     console.log("✅ Using cached ZIP code data");
+  //     setZipCodeData(zipCodeCacheRef.current[cacheKey]);
+  //     return;
+  //   }
 
-    console.log("🌐 Loading new ZIP code data for bounds:", boundsData);
-    setLoading(true);
+  //   console.log("🌐 Loading new ZIP code data for bounds:", boundsData);
+  //   setLoading(true);
     
-    try {
-      const data = await getZipCodesByBounds ? await getZipCodesByBounds(boundsData) : await getZipCodes();
+  //   try {
+  //     const data = await getZipCodesByBounds ? await getZipCodesByBounds(boundsData) : await getZipCodes();
       
-      console.log("📊 Received ZIP code data:", data);
+  //     console.log("📊 Received ZIP code data:", data);
       
-      if (data && data.features) {
-        console.log(`✅ Loaded ${data.features.length} ZIP codes`);
-        setZipCodeData(data);
-        zipCodeCacheRef.current[cacheKey] = data;
+  //     if (data && data.features) {
+  //       console.log(`✅ Loaded ${data.features.length} ZIP codes`);
+  //       setZipCodeData(data);
+  //       zipCodeCacheRef.current[cacheKey] = data;
         
-        // Auto-fit to ZIP codes bounds on first load
-        if (Object.keys(zipCodeCacheRef.current).length === 1) {
-          setTimeout(() => {
-            const map = mapRef.current?.getMap();
-            if (map && data.features.length > 0) {
-              try {
-                const combinedFeature = {
-                  type: "FeatureCollection",
-                  features: data.features
-                };
+  //       // Auto-fit to ZIP codes bounds on first load
+  //       if (Object.keys(zipCodeCacheRef.current).length === 1) {
+  //         setTimeout(() => {
+  //           const map = mapRef.current?.getMap();
+  //           if (map && data.features.length > 0) {
+  //             try {
+  //               const combinedFeature = {
+  //                 type: "FeatureCollection",
+  //                 features: data.features
+  //               };
                 
-                const bounds = bbox(combinedFeature);
-                console.log("📏 Auto-fitting to ZIP codes bounds:", bounds);
+  //               const bounds = bbox(combinedFeature);
+  //               console.log("📏 Auto-fitting to ZIP codes bounds:", bounds);
                 
-                // ✅ FIXED: Correct bounds format [west, south, east, north]
-                map.fitBounds(
-                  [[bounds[0], bounds[1]], [bounds[1], bounds[2]]], 
-                  { padding: 100, duration: 2000 }
-                );
-              } catch (bboxError) {
-                console.warn("⚠️ Error calculating bounds:", bboxError);
-              }
-            }
-          }, 1000);
-        }
+  //               // ✅ FIXED: Correct bounds format [west, south, east, north]
+  //               map.fitBounds(
+  //                 [[bounds[0], bounds[1]], [bounds[1], bounds[2]]], 
+  //                 { padding: 100, duration: 2000 }
+  //               );
+  //             } catch (bboxError) {
+  //               console.warn("⚠️ Error calculating bounds:", bboxError);
+  //             }
+  //           }
+  //         }, 1000);
+  //       }
         
-      } else {
-        console.warn("⚠️ No ZIP code data received");
-        const fallbackData = await getZipCodes();
-        if (fallbackData && fallbackData.features) {
-          setZipCodeData(fallbackData);
-          zipCodeCacheRef.current[cacheKey] = fallbackData;
-        }
-      }
-    } catch (error) {
-      console.error("❌ Error fetching ZIP code data:", error);
-      try {
-        const fallbackData = await getZipCodes();
-        if (fallbackData && fallbackData.features) {
-          setZipCodeData(fallbackData);
-          zipCodeCacheRef.current[cacheKey] = fallbackData;
-        }
-      } catch (fallbackError) {
-        console.error("Fallback also failed:", fallbackError);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  //     } else {
+  //       console.warn("⚠️ No ZIP code data received");
+  //       const fallbackData = await getZipCodes();
+  //       if (fallbackData && fallbackData.features) {
+  //         setZipCodeData(fallbackData);
+  //         zipCodeCacheRef.current[cacheKey] = fallbackData;
+  //       }
+  //     }
+  //   } catch (error) {
+  //     console.error("❌ Error fetching ZIP code data:", error);
+  //     try {
+  //       const fallbackData = await getZipCodes();
+  //       if (fallbackData && fallbackData.features) {
+  //         setZipCodeData(fallbackData);
+  //         zipCodeCacheRef.current[cacheKey] = fallbackData;
+  //       }
+  //     } catch (fallbackError) {
+  //       console.error("Fallback also failed:", fallbackError);
+  //     }
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // }, []);
 
   // Site data loading
-  const handleMapDrag = useCallback(
-    async (evt) => {
-      if (currentView !== "site") return;
+  // const handleMapDrag = useCallback(
+  //   async (evt) => {
+  //     if (currentView !== "site") return;
 
-      try {
-        const { centerLat, centerLng, radius } = getBoundsData(evt.target);
-        const cacheKey = makeCacheKey(centerLat, centerLng, radius);
+  //     try {
+  //       const { centerLat, centerLng, radius } = getBoundsData(evt.target);
+  //       const cacheKey = makeCacheKey(centerLat, centerLng, radius);
 
-        if (siteCacheRef.current[cacheKey]) {
-          setSiteData(siteCacheRef.current[cacheKey]);
-          return;
-        }
+  //       if (siteCacheRef.current[cacheKey]) {
+  //         setSiteData(siteCacheRef.current[cacheKey]);
+  //         return;
+  //       }
 
-        setLoading(true);
-        const data = await getSiteLocationsByCoordinates(
-          centerLat,
-          centerLng,
-          radius
-        );
-        if (data) {
-          setSiteData(data);
-          siteCacheRef.current[cacheKey] = data;
-        }
-      } catch (error) {
-        console.error("Error fetching site data:", error);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [currentView, getBoundsData]
-  );
+  //       setLoading(true);
+  //       const data = await getSiteLocationsByCoordinates(
+  //         centerLat,
+  //         centerLng,
+  //         radius
+  //       );
+  //       if (data) {
+  //         setSiteData(data);
+  //         siteCacheRef.current[cacheKey] = data;
+  //       }
+  //     } catch (error) {
+  //       console.error("Error fetching site data:", error);
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   },
+  //   [currentView, getBoundsData]
+  // );
 
   // Debounced ZIP code movement
-  const handleZipCodeViewMove = useCallback(async () => {
-    if (currentView !== "zipcode") return;
+  // const handleZipCodeViewMove = useCallback(async () => {
+  //   if (currentView !== "zipcode") return;
     
-    const map = mapRef.current?.getMap();
-    if (!map) return;
+  //   const map = mapRef.current?.getMap();
+  //   if (!map) return;
     
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
+  //   if (debounceTimerRef.current) {
+  //     clearTimeout(debounceTimerRef.current);
+  //   }
     
-    debounceTimerRef.current = setTimeout(async () => {
-      const bounds = map.getBounds();
-      const boundsData = {
-        north: bounds.getNorth(),
-        south: bounds.getSouth(),
-        east: bounds.getEast(),
-        west: bounds.getWest()
-      };
+  //   debounceTimerRef.current = setTimeout(async () => {
+  //     const bounds = map.getBounds();
+  //     const boundsData = {
+  //       north: bounds.getNorth(),
+  //       south: bounds.getSouth(),
+  //       east: bounds.getEast(),
+  //       west: bounds.getWest()
+  //     };
       
-      await loadZipCodesByBounds(boundsData);
-    }, 300);
-  }, [currentView, loadZipCodesByBounds]);
+  //     await loadZipCodesByBounds(boundsData);
+  //   }, 300);
+  // }, [currentView, loadZipCodesByBounds]);
 
   // ✅ MAIN ZOOM-BASED VIEW SWITCHING
   const handleMove = useCallback(
     async (evt) => {
       const zoom = evt.viewState.zoom;
+      setCurrentZoom(zoom);
       console.log("🔍 Current zoom level:", zoom, "- Current view:", currentView);
 
       try {
-        if (zoom < 5) {
+        if (zoom < 11) {
           // Market view
           if (currentView !== "market") {
             console.log("📍 Switching to MARKET view");
@@ -1461,27 +1466,27 @@ const Map = () => {
             if (data) setMarketData(data);
             setLoading(false);
           }
-        } else if (zoom >= 5 && zoom <= 9) {
-          // ZIP code view
-          if (currentView !== "zipcode") {
-            console.log("📍 Switching to ZIPCODE view");
-            setCurrentView("zipcode");
+        // } else if (zoom >= 5 && zoom <= 9) {
+        //   // ZIP code view
+        //   if (currentView !== "zipcode") {
+        //     console.log("📍 Switching to ZIPCODE view");
+        //     setCurrentView("zipcode");
             
-            const map = mapRef.current?.getMap();
-            if (map) {
-              const bounds = map.getBounds();
-              const boundsData = {
-                north: bounds.getNorth(),
-                south: bounds.getSouth(),
-                east: bounds.getEast(),
-                west: bounds.getWest()
-              };
+        //     const map = mapRef.current?.getMap();
+        //     if (map) {
+        //       const bounds = map.getBounds();
+        //       const boundsData = {
+        //         north: bounds.getNorth(),
+        //         south: bounds.getSouth(),
+        //         east: bounds.getEast(),
+        //         west: bounds.getWest()
+        //       };
               
-              console.log("📍 Map bounds:", boundsData);
-              await loadZipCodesByBounds(boundsData);
-            }
-          }
-        } else if (zoom > 9) {
+        //       console.log("📍 Map bounds:", boundsData);
+        //       await loadZipCodesByBounds(boundsData);
+        //     }
+        //   }
+        } else if (zoom > 11) {
           // Site view
           if (currentView !== "site") {
             console.log("📍 Switching to SITE view");
@@ -1512,7 +1517,7 @@ const Map = () => {
         setLoading(false);
       }
     },
-    [currentView, getBoundsData, loadZipCodesByBounds]
+    [currentView, getBoundsData]//, loadZipCodesByBounds]
   );
 
   // Mouse interaction handlers
@@ -1522,10 +1527,16 @@ const Map = () => {
       return;
     }
 
+    // Don't show market tooltips when in site view (extreme zoom)
+    if (currentZoom > 11) {
+      setTooltip((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+
+    const map = mapRef.current?.getMap();
     const feature = evt.features.find(
       (f) => f.layer && f.layer.id === "market-fill"
     );
-    const map = mapRef.current?.getMap();
 
     if (!feature || !map) {
       setTooltip((prev) => ({ ...prev, visible: false }));
@@ -1614,13 +1625,13 @@ const Map = () => {
         style={{ width: "100%", height: "100%" }}
         mapStyle={MAP_STYLE}
         onMoveEnd={handleMove}
-        onDragEnd={currentView === "zipcode" ? handleZipCodeViewMove : handleMapDrag}
-        interactiveLayerIds={["market-fill"]}
+        // onDragEnd={currentView === "zipcode" ? handleZipCodeViewMove : handleMapDrag}
+        interactiveLayerIds={currentView === "market" ? ["market-fill"] : []}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onClick={handleMarketClick}
       >
-        {/* ✅ ALL THREE LAYERS MAINTAINED */}
+        {/* ✅ LAYERS WITH PROPER ZOOM-BASED VISIBILITY */}
         {currentView === "market" && <MarketLayer marketData={marketData} />}
         {currentView === "zipcode" && <NeighborhoodLayer data={zipCodeData} />}
         {currentView === "site" && (
@@ -1635,23 +1646,54 @@ const Map = () => {
         y={tooltip.y}
       />
 
-      {/* Enhanced status indicator */}
-      <div
-        style={{
-          position: "absolute",
-          top: "10px",
-          right: "10px",
-          backgroundColor: "rgba(255, 255, 255, 0.95)",
-          padding: "12px 16px",
-          borderRadius: "8px",
-          fontSize: "13px",
-          zIndex: 1000,
-          boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-          border: "1px solid rgba(0,0,0,0.1)",
-          minWidth: "220px"
-        }}
-      >
-        <div style={{ marginBottom: "6px" }}>
+              {/* Enhanced status indicator */}
+        <div
+          style={{
+            position: "absolute",
+            top: "10px",
+            right: "10px",
+            backgroundColor: "rgba(255, 255, 255, 0.95)",
+            padding: "12px 16px",
+            borderRadius: "8px",
+            fontSize: "13px",
+            zIndex: 1000,
+            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+            border: "1px solid rgba(0,0,0,0.1)",
+            minWidth: "220px"
+          }}
+        >
+          <div style={{ marginBottom: "6px" }}>
+            <strong style={{ color: "#2196f3" }}>🗺️ Map Status</strong>
+          </div>
+          
+          <div style={{ fontSize: "12px", lineHeight: "1.4", marginBottom: "8px" }}>
+            <div><strong>Current View:</strong> <span style={{
+              color: currentView === "market" ? "#9c27b0" : 
+                    currentView === "zipcode" ? "#ff5722" : "#4caf50",
+              textTransform: "uppercase",
+              fontWeight: "bold"
+            }}>{currentView}</span></div>
+            <div><strong>Zoom Level:</strong> {currentZoom.toFixed(1)}</div>
+            <div><strong>Status:</strong> {loading ? "Loading..." : "Ready"}</div>
+          </div>
+
+          {/* Market layer fade warning */}
+          {currentZoom > 10.5 && currentView === "market" && (
+            <div style={{ 
+              fontSize: "11px", 
+              marginBottom: "8px", 
+              padding: "6px", 
+              backgroundColor: "#fff3cd", 
+              borderRadius: "4px",
+              border: "1px solid #ffeaa7",
+              color: "#856404"
+            }}>
+              ⚠️ Market layer fading out at extreme zoom
+              <br />
+              <small>Opacity: {Math.max(0, 1 - ((currentZoom - 10.5) / 0.5)).toFixed(2)}</small>
+            </div>
+          )}
+        {/* <div style={{ marginBottom: "6px" }}>
           <strong style={{ color: "#2196f3" }}>🗺️ Multi-Layer Map Status</strong>
         </div>
         
@@ -1663,10 +1705,10 @@ const Map = () => {
             fontWeight: "bold"
           }}>{currentView}</span></div>
           <div><strong>Status:</strong> {loading ? "Loading..." : "Ready"}</div>
-        </div>
+        </div> */}
 
         {/* View-specific stats */}
-        {currentView === "zipcode" && (
+        {/* {currentView === "zipcode" && (
           <div style={{ fontSize: "11px", marginBottom: "8px", padding: "6px", backgroundColor: "#fff3e0", borderRadius: "4px" }}>
             <div><strong>ZIP Codes:</strong> {zipCodeData?.features?.length || 0}</div>
             <div><strong>Cache:</strong> {Object.keys(zipCodeCacheRef.current).length} areas</div>
@@ -1684,10 +1726,10 @@ const Map = () => {
           <div style={{ fontSize: "11px", marginBottom: "8px", padding: "6px", backgroundColor: "#f3e5f5", borderRadius: "4px" }}>
             <div><strong>Markets:</strong> {marketData?.features?.length || 0}</div>
           </div>
-        )}
+        )} */}
 
         {/* Debug button - only for ZIP codes */}
-        {currentView === "zipcode" && zipCodeData?.features?.length > 0 && (
+        {/* {currentView === "zipcode" && zipCodeData?.features?.length > 0 && (
           <button
             onClick={() => {
               const firstFeature = zipCodeData.features[0];
@@ -1724,16 +1766,16 @@ const Map = () => {
           >
             🔍 Debug First ZIP Code
           </button>
-        )}
+        )} */}
 
         {/* Zoom level guide */}
-        <div style={{ fontSize: "10px", marginTop: "8px", color: "#666", borderTop: "1px solid #eee", paddingTop: "6px" }}>
+        {/* <div style={{ fontSize: "10px", marginTop: "8px", color: "#666", borderTop: "1px solid #eee", paddingTop: "6px" }}>
           <div><strong>Zoom Guide:</strong></div>
           <div>• &lt; 5: Markets</div>
           <div>• 5-9: ZIP Codes</div>
           <div>• &gt; 9: Sites</div>
-        </div>
-      </div>
+        </div> */}
+      </div> 
 
       {loading && (
         <div
